@@ -550,7 +550,7 @@ public class SimpleInformesController : ControllerBase
         try
         {
             string subject = $"Informe de Transacciones INDER - {fecha:yyyy-MM-dd}";
-            string body = $"<html><body><p>Adjunto encontrarÃ¡ el informe de transacciones del {fecha:dd/MM/yyyy}.</p><p>Este es un correo automÃ¡tico, por favor no responda a este mensaje.</p></body></html>";
+            string body = $"<html><body><p>Adjunto encontrara el informe de transacciones del {fecha:dd/MM/yyyy}.</p><p>Este es un correo automatico, por favor no responda a este mensaje.</p></body></html>";
 
 
             var correos = new List<string>
