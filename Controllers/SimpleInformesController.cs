@@ -332,19 +332,10 @@ public class SimpleInformesController : ControllerBase
 
             // 5. Generar archivo Excel
             var fileName = $"Informe_Transacciones_{fecha:yyyy-MM-dd}.xlsx";
-            var filePath = Path.Combine(_environment.ContentRootPath, "Informes", fileName);
 
+            byte[] fileBytes;
 
-            Directory.CreateDirectory(Path.Combine(_environment.ContentRootPath, "Informes"));
-
-
-            if (System.IO.File.Exists(filePath))
-            {
-                System.IO.File.Delete(filePath);
-            }
-
-
-            using (var package = new ExcelPackage(new FileInfo(filePath)))
+            using (var package = new ExcelPackage())
             {
                 var worksheet = package.Workbook.Worksheets.Add("Informe");
 
@@ -494,7 +485,7 @@ public class SimpleInformesController : ControllerBase
                 worksheet.Cells[4, 13, row, 13].Style.Numberformat.Format = "#,##0.00";
 
                 // Save the package before adding drawings
-                package.Save();
+                fileBytes = package.GetAsByteArray();
             }
 
             // Construct the path to the image in the output directory
@@ -504,7 +495,7 @@ public class SimpleInformesController : ControllerBase
             if (System.IO.File.Exists(imagePath))
             {
                 // Re-open the package to add the image
-                using (var package = new ExcelPackage(new FileInfo(filePath)))
+                using (var package = new ExcelPackage(new MemoryStream(fileBytes)))
                 {
                     var worksheet = package.Workbook.Worksheets["Informe"]; // Get the existing worksheet
 
@@ -526,7 +517,7 @@ public class SimpleInformesController : ControllerBase
                     // Adjust row height for the image row
                     worksheet.Row(imageRow).Height = 200; // Adjust height based on image size
 
-                    package.Save();
+                    fileBytes = package.GetAsByteArray();
                 }
             }
             else
@@ -534,9 +525,8 @@ public class SimpleInformesController : ControllerBase
                 Console.WriteLine($"Error: Image file not found at {imagePath}");
             }
 
-            await EnviarCorreoConExcel(filePath, fileName, fecha);
+            await EnviarCorreoConExcel(fileBytes, fileName, fecha);
 
-            byte[] fileBytes = System.IO.File.ReadAllBytes(filePath);
             return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
         }
         catch (Exception ex)
@@ -545,12 +535,12 @@ public class SimpleInformesController : ControllerBase
         }
     }
 
-    private async Task EnviarCorreoConExcel(string filePath, string fileName, DateTime fecha)
+    private async Task EnviarCorreoConExcel(byte[] filePath, string fileName, DateTime fecha)
     {
         try
         {
             string subject = $"Informe de Transacciones INDER - {fecha:yyyy-MM-dd}";
-            string body = $"<html><body><p>Adjunto encontrarÃ¡ el informe de transacciones del {fecha:dd/MM/yyyy}.</p><p>Este es un correo automÃ¡tico, por favor no responda a este mensaje.</p></body></html>";
+            string body = $"<html><body><p>En el correo adjunto encontrarÃ¡ el informe de transacciones del {fecha:dd/MM/yyyy}.</p><p>Este es un correo automÃ¡tico, por favor no responda a este mensaje.</p></body></html>";
 
 
             var correos = new List<string>
@@ -562,20 +552,11 @@ public class SimpleInformesController : ControllerBase
                 "facturacioninderbello@gmail.com"
             };
 
-
-            if (!System.IO.File.Exists(filePath))
-            {
-                Console.WriteLine($"Error: El archivo {filePath} no existe.");
-                return;
-            }
-
-
             long maxFileSize = 25 * 1024 * 1024;
-            FileInfo fileInfo = new FileInfo(filePath);
 
-            if (fileInfo.Length > maxFileSize)
+            if (filePath.Length > maxFileSize)
             {
-                Console.WriteLine($"Advertencia: El archivo {filePath} es demasiado grande ({fileInfo.Length / (1024 * 1024)}MB).");
+                Console.WriteLine($"Advertencia: El archivo {fileName} es demasiado grande ({filePath.Length / (1024 * 1024)}MB).");
 
             }
 
@@ -585,7 +566,7 @@ public class SimpleInformesController : ControllerBase
                 try
                 {
                     Console.WriteLine($"Enviando correo a: {correo}");
-                    await _emailService.SendEmailAsync(correo, subject, body, filePath);
+                    await _emailService.SendEmailAsync(correo, subject, body, fileName, filePath);
                     Console.WriteLine($"Correo enviado exitosamente a: {correo}");
                 }
                 catch (Exception ex)
